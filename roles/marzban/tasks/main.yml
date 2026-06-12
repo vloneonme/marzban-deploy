@@ -1,0 +1,80 @@
+---
+- name: Create Marzban directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - "{{ marzban_dir }}"
+    - "{{ marzban_data_dir }}"
+    - "{{ marzban_data_dir }}/certs"
+
+- name: Pull the Marzban image
+  ansible.builtin.command:
+    cmd: "docker pull {{ marzban_image }}"
+  register: marzban_pull
+  changed_when: "'Image is up to date' not in marzban_pull.stdout"
+
+- name: Generate / load Reality keys
+  ansible.builtin.import_tasks: reality_keys.yml
+
+- name: Generate self-signed TLS certificate for the panel
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -nodes -newkey rsa:2048
+      -keyout {{ marzban_data_dir }}/certs/selfsigned.key
+      -out {{ marzban_data_dir }}/certs/selfsigned.crt
+      -days 3650 -subj "/CN={{ subscription_host }}"
+    creates: "{{ marzban_data_dir }}/certs/selfsigned.crt"
+
+- name: Restrict TLS private key permissions
+  ansible.builtin.file:
+    path: "{{ marzban_data_dir }}/certs/selfsigned.key"
+    mode: "0600"
+
+- name: Deploy Xray configuration
+  ansible.builtin.template:
+    src: xray_config.json.j2
+    dest: "{{ marzban_data_dir }}/xray_config.json"
+    mode: "0640"
+    validate: "python3 -m json.tool %s"
+  notify: Restart Marzban
+
+- name: Deploy environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ marzban_dir }}/.env"
+    mode: "0600"
+  notify: Restart Marzban
+
+- name: Deploy docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ marzban_dir }}/docker-compose.yml"
+    mode: "0640"
+  notify: Restart Marzban
+
+- name: Bring up the Marzban stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ marzban_dir }}"
+    state: present
+    pull: missing
+
+- name: Wait for the Marzban dashboard to listen
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ marzban_dashboard_port }}"
+    timeout: 180
+
+- name: Apply any pending config changes (restart Marzban)
+  ansible.builtin.meta: flush_handlers
+
+- name: Deployment summary
+  ansible.builtin.debug:
+    msg:
+      - "Marzban is up."
+      - "Dashboard : https://{{ subscription_host }}:{{ marzban_dashboard_port }}/dashboard/"
+      - "Admin     : {{ marzban_sudo_username }}  (password from the vault)"
+      - "TLS       : self-signed — your browser will warn, this is expected."
+      - "Reality public key (give to clients): {{ reality_keys.public_key }}"
+      - "Reality shortIds: {{ reality_keys.short_ids | reject('equalto', '') | join(', ') }}"

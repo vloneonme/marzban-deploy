@@ -1,0 +1,41 @@
+## Managed by Ansible — do not edit by hand.
+services:
+  marzban:
+    image: {{ marzban_image }}
+    restart: always
+    env_file: .env
+    network_mode: host
+    volumes:
+      - {{ marzban_data_dir }}:/var/lib/marzban
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mariadb:
+    image: {{ db_image }}
+    restart: always
+    env_file: .env
+    network_mode: host
+    command:
+      - --bind-address=127.0.0.1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_connections=512
+    volumes:
+      - {{ marzban_data_dir }}/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

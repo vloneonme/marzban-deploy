@@ -1,0 +1,19 @@
+---
+# ---------------------------------------------------------------------------
+# SECRETS TEMPLATE.
+#
+#   1. Copy this file:        cp vault.yml.example vault.yml
+#   2. Put real values in it (generate strong passwords, see below).
+#   3. Encrypt it:            ansible-vault encrypt vault.yml
+#
+# Generate strong, URL-safe passwords with:
+#   openssl rand -base64 30 | tr -d '/+=' | head -c 32
+# ---------------------------------------------------------------------------
+
+# Marzban panel sudo admin (used to log into the dashboard)
+vault_marzban_sudo_username: "admin"
+vault_marzban_sudo_password: "CHANGE_ME_strong_admin_password"
+
+# MariaDB passwords
+vault_db_root_password: "CHANGE_ME_strong_db_root_password"
+vault_db_password: "CHANGE_ME_strong_marzban_db_password"

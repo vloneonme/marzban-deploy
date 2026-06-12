@@ -1,0 +1,19 @@
+---
+- name: Provision a fresh Ubuntu host and deploy Marzban
+  hosts: all
+  gather_facts: true
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Verify target is Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+        fail_msg: "This playbook targets Ubuntu only (found {{ ansible_distribution }})."
+        quiet: true
+
+  roles:
+    - role: common      # base packages, time sync, automatic security updates
+    - role: docker      # Docker Engine + Compose plugin from the official repo
+    - role: firewall    # UFW: allow SSH, dashboard and Xray inbound ports
+    - role: marzban     # Marzban + MariaDB stack, Reality keys, self-signed TLS, admin

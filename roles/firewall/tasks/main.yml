@@ -1,0 +1,41 @@
+---
+# Add the allow rules BEFORE switching the default policy to deny / enabling UFW,
+# so the SSH session can never be locked out.
+
+- name: Allow SSH
+  community.general.ufw:
+    rule: allow
+    port: "{{ ansible_port | default(22) }}"
+    proto: tcp
+    comment: SSH
+
+- name: Allow Marzban dashboard / subscription port
+  community.general.ufw:
+    rule: allow
+    port: "{{ marzban_dashboard_port }}"
+    proto: tcp
+    comment: Marzban dashboard
+
+- name: Allow Xray inbound ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: tcp
+    comment: "Xray: {{ item.tag }}"
+  loop: "{{ xray_inbounds }}"
+  loop_control:
+    label: "{{ item.port }} ({{ item.tag }})"
+
+- name: Default deny incoming traffic
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Default allow outgoing traffic
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled

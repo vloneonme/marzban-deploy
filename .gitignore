@@ -1,0 +1,13 @@
+# Ansible
+*.retry
+collections/
+
+# Secrets — NEVER commit the real (or decrypted) vault or vault password
+group_vars/all/vault.yml
+.vault_pass
+*.decrypted
+
+# Local editor / OS
+.DS_Store
+__pycache__/
+*.pyc

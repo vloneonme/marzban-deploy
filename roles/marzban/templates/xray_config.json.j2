@@ -1,0 +1,54 @@
+{#- Managed by Ansible — generated from group_vars + node-generated Reality keys -#}
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+{% for ib in xray_inbounds %}
+    {
+      "tag": "{{ ib.tag }}",
+      "listen": "0.0.0.0",
+      "port": {{ ib.port }},
+      "protocol": "vless",
+      "settings": {
+        "clients": [],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "{{ ib.network }}",
+{% if ib.network == 'grpc' %}
+        "grpcSettings": {
+          "serviceName": "{{ ib.service_name | default('grpc') }}"
+        },
+{% else %}
+        "tcpSettings": {},
+{% endif %}
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "dest": "{{ ib.dest }}",
+          "xver": 0,
+          "serverNames": {{ ib.server_names | to_json }},
+          "privateKey": "{{ reality_keys.private_key }}",
+          "shortIds": {{ reality_keys.short_ids | to_json }}
+        }
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
+    }{{ "," if not loop.last else "" }}
+{% endfor %}
+  ],
+  "outbounds": [
+    { "protocol": "freedom", "tag": "DIRECT" },
+    { "protocol": "blackhole", "tag": "BLOCK" }
+  ],
+  "routing": {
+    "rules": [
+      { "type": "field", "ip": ["geoip:private"], "outboundTag": "BLOCK" },
+      { "type": "field", "domain": ["geosite:private"], "outboundTag": "BLOCK" },
+      { "type": "field", "protocol": ["bittorrent"], "outboundTag": "BLOCK" }
+    ]
+  }
+}

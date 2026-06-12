@@ -1,0 +1,4 @@
+---
+# Map Ansible's architecture name to Docker's apt repo architecture.
+docker_apt_arch: >-
+  {{ {'x86_64': 'amd64', 'aarch64': 'arm64', 'armv7l': 'armhf'}[ansible_architecture] | default('amd64') }}

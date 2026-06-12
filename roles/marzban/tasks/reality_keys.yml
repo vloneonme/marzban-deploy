@@ -1,0 +1,45 @@
+---
+# Generates the Reality x25519 keypair and a random shortId once, then caches
+# them on the host. Subsequent runs reuse the cached values.
+
+- name: Check whether Reality keys were already generated
+  ansible.builtin.stat:
+    path: "{{ reality_keys_file }}"
+  register: reality_keys_stat
+
+- name: Generate Reality x25519 keypair (via Xray in the Marzban image)
+  ansible.builtin.command:
+    cmd: "docker run --rm --entrypoint xray {{ marzban_image }} x25519"
+  register: reality_x25519
+  changed_when: true
+  when: not reality_keys_stat.stat.exists
+
+- name: Generate a random Reality shortId
+  ansible.builtin.command:
+    cmd: "openssl rand -hex 8"
+  register: reality_shortid
+  changed_when: true
+  when: not reality_keys_stat.stat.exists
+
+# Xray prints exactly two "Label: value" lines (the labels differ between
+# versions, so we parse by position rather than by name).
+- name: Persist generated Reality keys
+  ansible.builtin.copy:
+    dest: "{{ reality_keys_file }}"
+    mode: "0600"
+    content: |
+      {
+        "private_key": "{{ reality_x25519.stdout_lines[0].split(':')[1] | trim }}",
+        "public_key": "{{ reality_x25519.stdout_lines[1].split(':')[1] | trim }}",
+        "short_ids": ["", "{{ reality_shortid.stdout | trim }}"]
+      }
+  when: not reality_keys_stat.stat.exists
+
+- name: Load Reality keys from cache
+  ansible.builtin.slurp:
+    src: "{{ reality_keys_file }}"
+  register: reality_keys_raw
+
+- name: Register Reality keys as a fact
+  ansible.builtin.set_fact:
+    reality_keys: "{{ reality_keys_raw.content | b64decode | from_json }}"

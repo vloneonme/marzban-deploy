@@ -1,0 +1,12 @@
+---
+marzban_dir: /opt/marzban
+marzban_data_dir: /var/lib/marzban
+marzban_image: "gozargah/marzban:latest"
+
+db_image: "mariadb:lts"
+db_name: marzban
+db_user: marzban
+
+# File where generated Reality keys/shortIds are cached so re-runs are
+# idempotent and never rotate keys of already-issued clients.
+reality_keys_file: "{{ marzban_data_dir }}/.reality_keys.json"
