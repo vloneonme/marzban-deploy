@@ -12,8 +12,16 @@ marzban_sudo_password: "{{ vault_marzban_sudo_password }}"
 db_root_password: "{{ vault_db_root_password }}"
 db_password: "{{ vault_db_password }}"
 
-# --- Marzban / panel --------------------------------------------------------
-marzban_dashboard_port: 8000
+# --- Marzban panel & subscription -------------------------------------------
+# The panel (dashboard + API) is bound to localhost ONLY and is never exposed
+# to the internet. Reach it through an SSH tunnel (see README).
+marzban_dashboard_port: 8000          # Uvicorn, bound to 127.0.0.1
+
+# The subscription is the ONLY thing reachable from outside. An Nginx reverse
+# proxy serves just the subscription path; every other path returns 404.
+# This port is opened in the firewall; it must not collide with xray ports above.
+marzban_subscription_port: 8443       # public HTTPS port for subscriptions
+marzban_subscription_path: "sub"      # URL path segment -> /sub/<token>
 
 # Host used to build subscription links and the self-signed certificate CN.
 # Defaults to the IP from the inventory; override with your own value if needed.

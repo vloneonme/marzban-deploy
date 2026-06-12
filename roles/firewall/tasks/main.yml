@@ -9,12 +9,14 @@
     proto: tcp
     comment: SSH
 
-- name: Allow Marzban dashboard / subscription port
+# NOTE: the panel port ({{ marzban_dashboard_port }}) is intentionally NOT opened.
+# Marzban listens on 127.0.0.1 only; reach the dashboard via an SSH tunnel.
+- name: Allow public subscription port (Nginx reverse proxy)
   community.general.ufw:
     rule: allow
-    port: "{{ marzban_dashboard_port }}"
+    port: "{{ marzban_subscription_port }}"
     proto: tcp
-    comment: Marzban dashboard
+    comment: Marzban subscription (Nginx)
 
 - name: Allow Xray inbound ports
   community.general.ufw:

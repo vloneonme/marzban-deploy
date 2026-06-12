@@ -47,6 +47,13 @@
     mode: "0600"
   notify: Restart Marzban
 
+- name: Deploy Nginx reverse-proxy config
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ marzban_dir }}/nginx.conf"
+    mode: "0640"
+  notify: Reload Nginx
+
 - name: Deploy docker-compose.yml
   ansible.builtin.template:
     src: docker-compose.yml.j2
@@ -60,21 +67,29 @@
     state: present
     pull: missing
 
-- name: Wait for the Marzban dashboard to listen
+- name: Wait for Marzban (localhost) to listen
   ansible.builtin.wait_for:
     host: 127.0.0.1
     port: "{{ marzban_dashboard_port }}"
     timeout: 180
 
-- name: Apply any pending config changes (restart Marzban)
+- name: Apply any pending config changes (restart Marzban / reload Nginx)
   ansible.builtin.meta: flush_handlers
+
+- name: Wait for the public subscription endpoint to listen
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ marzban_subscription_port }}"
+    timeout: 60
 
 - name: Deployment summary
   ansible.builtin.debug:
     msg:
       - "Marzban is up."
-      - "Dashboard : https://{{ subscription_host }}:{{ marzban_dashboard_port }}/dashboard/"
-      - "Admin     : {{ marzban_sudo_username }}  (password from the vault)"
-      - "TLS       : self-signed — your browser will warn, this is expected."
+      - "Panel (PRIVATE, localhost only) — reach it via an SSH tunnel:"
+      - "    ssh -L {{ marzban_dashboard_port }}:127.0.0.1:{{ marzban_dashboard_port }} {{ ansible_user | default('root') }}@{{ subscription_host }}"
+      - "    then open http://localhost:{{ marzban_dashboard_port }}/dashboard/"
+      - "Admin login : {{ marzban_sudo_username }}  (password from the vault)"
+      - "Subscription (PUBLIC): https://{{ subscription_host }}:{{ marzban_subscription_port }}/{{ marzban_subscription_path }}/<token>  (self-signed TLS)"
       - "Reality public key (give to clients): {{ reality_keys.public_key }}"
       - "Reality shortIds: {{ reality_keys.short_ids | reject('equalto', '') | join(', ') }}"
